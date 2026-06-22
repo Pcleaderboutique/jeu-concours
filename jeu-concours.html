@@ -490,6 +490,13 @@ document.getElementById('participation-form').addEventListener('submit', async f
       submitBtn.textContent = '🚀 Je participe !';
       return;
     }
+    if (list.some(p => p.prenom.toLowerCase() === prenom.toLowerCase() && p.nom.toLowerCase() === nom.toLowerCase())) {
+      err.textContent = 'Une participation existe déjà pour ce nom et prénom.';
+      err.style.display = 'block';
+      submitBtn.disabled = false;
+      submitBtn.textContent = '🚀 Je participe !';
+      return;
+    }
 
     list.push({
       id: Date.now(), prenom, nom, email, telephone, ddn, ville,

@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin – Jeu Concours</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #7c3aed;
+      --primary-dark: #5b21b6;
+      --accent: #f59e0b;
+      --bg: #f5f3ff;
+      --card: #ffffff;
+      --text: #1e1b4b;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --success: #10b981;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ─── LOGIN ─── */
+    #login-view {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh; padding: 24px;
+    }
+    .login-card {
+      background: white; border-radius: 20px; padding: 40px 32px;
+      max-width: 380px; width: 100%;
+      box-shadow: 0 8px 40px rgba(124,58,237,0.15);
+      text-align: center;
+    }
+    .login-card .logo { font-size: 3rem; margin-bottom: 12px; }
+    .login-card h1 { font-size: 1.4rem; font-weight: 800; color: var(--primary); margin-bottom: 6px; }
+    .login-card p  { color: var(--muted); font-size: 0.87rem; margin-bottom: 24px; }
+
+    /* ─── MAIN LAYOUT ─── */
+    #app-view { display: none; }
+
+    /* Header */
+    .app-header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      padding: 16px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      flex-wrap: wrap;
+    }
+    .app-header .brand { color: white; font-size: 1.1rem; font-weight: 800; }
+    .app-header .brand span { opacity: 0.7; font-size: 0.8rem; font-weight: 400; margin-left: 8px; }
+
+    /* Tabs */
+    .tabs {
+      background: white;
+      border-bottom: 2px solid var(--border);
+      display: flex;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .tab-btn {
+      padding: 14px 22px;
+      background: none;
+      border: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .tab-btn:hover { color: var(--primary); }
+
+    /* Tab content */
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .section {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+
+    /* ─── FORM ELEMENTS ─── */
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 2px 14px rgba(0,0,0,0.07);
+      margin-bottom: 22px;
+    }
+    .card h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 18px;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+    .form-group input[type="text"],
+    .form-group input[type="password"],
+    .form-group input[type="url"],
+    .form-group input[type="email"],
+    .form-group textarea {
+      width: 100%;
+      padding: 10px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.92rem;
+      color: var(--text);
+      background: #fafafa;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      font-family: inherit;
+    }
+    .form-group input:focus, .form-group textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(124,58,237,0.12);
+      background: white;
+    }
+    textarea { resize: vertical; min-height: 70px; }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary  { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white; }
+    .btn-success  { background: var(--success); color: white; }
+    .btn-outline  { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+    .btn-white    { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.35); color: white; font-size: 0.8rem; padding: 7px 14px; }
+    .btn-danger   { background: transparent; border: 2px solid var(--danger); color: var(--danger); }
+    .btn:hover    { transform: translateY(-1px); opacity: 0.92; }
+    .btn:active   { transform: translateY(0); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* ─── STATS ─── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .stat-card {
+      background: white;
+      border-radius: 12px;
+      padding: 18px 14px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+      text-align: center;
+    }
+    .stat-card .num   { font-size: 2rem; font-weight: 800; color: var(--primary); }
+    .stat-card .label { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+    /* ─── TABLE ─── */
+    .table-wrap {
+      background: white;
+      border-radius: 14px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+      overflow: auto;
+      margin-bottom: 20px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; min-width: 700px; }
+    thead tr { background: var(--primary); color: white; }
+    thead th { padding: 12px 14px; text-align: left; font-weight: 600; white-space: nowrap; }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #faf5ff; }
+    tbody td { padding: 10px 14px; }
+    td.muted { color: var(--muted); }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 10px; border-radius: 20px;
+      font-size: 0.73rem; font-weight: 700;
+    }
+    .badge-winner { background: linear-gradient(135deg,#f59e0b,#d97706); color: white; }
+    .badge-optin  { background: #d1fae5; color: #065f46; }
+
+    .action-bar {
+      display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px;
+    }
+
+    /* ─── TIRAGE ─── */
+    .tirage-wrap {
+      background: linear-gradient(135deg, #1e1b4b, #4c1d95);
+      border-radius: 16px;
+      padding: 32px 24px;
+      color: white;
+      text-align: center;
+    }
+    .tirage-wrap h3 { font-size: 1.3rem; font-weight: 800; margin-bottom: 6px; }
+    .tirage-wrap p  { opacity: 0.75; font-size: 0.88rem; margin-bottom: 24px; }
+
+    #tirage-slot {
+      font-size: 1.4rem;
+      font-weight: 800;
+      min-height: 48px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 12px 18px;
+      margin-bottom: 24px;
+    }
+    #tirage-slot.spin { color: #f59e0b; animation: blink 0.1s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.35} }
+
+    #winners-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+    .winner-item {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 10px; padding: 12px 16px;
+      animation: slideIn 0.4s ease;
+    }
+    @keyframes slideIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+    .w-rank {
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 0.9rem; flex-shrink: 0;
+      background: var(--accent); color: #1e1b4b;
+    }
+    .w-name    { font-weight: 700; font-size: 0.97rem; }
+    .w-contact { font-size: 0.78rem; opacity: 0.72; }
+
+    #btn-tirage {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #1e1b4b; font-weight: 800; font-size: 1rem;
+      padding: 14px 32px; border: none; border-radius: 12px;
+      cursor: pointer; transition: all 0.2s;
+    }
+    #btn-tirage:hover { transform: scale(1.04); box-shadow: 0 6px 20px rgba(245,158,11,0.5); }
+    #btn-tirage:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* ─── LOGO PREVIEW ─── */
+    #logo-preview-wrap { margin-top: 14px; }
+    #logo-preview {
+      max-height: 100px; max-width: 240px;
+      object-fit: contain; border-radius: 8px;
+      border: 1.5px solid var(--border);
+      display: none; margin-bottom: 10px;
+    }
+
+    /* ─── LOTS EDITOR ─── */
+    .lot-row {
+      display: grid; grid-template-columns: 1fr 1fr auto;
+      gap: 10px; margin-bottom: 10px; align-items: center;
+    }
+    .lot-row .rank-label {
+      font-size: 0.82rem; font-weight: 700; color: var(--muted);
+      grid-column: 1/-1; margin-bottom: -4px;
+    }
+    .btn-remove {
+      background: none; border: 1.5px solid var(--danger);
+      color: var(--danger); border-radius: 8px;
+      padding: 8px 10px; cursor: pointer; font-size: 0.8rem; font-weight: 700;
+    }
+    .btn-remove:hover { background: var(--danger); color: white; }
+
+    /* ─── MODAL ─── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.55); z-index: 999;
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: white; border-radius: 16px; padding: 28px 24px;
+      max-width: 380px; width: 90%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    }
+    .modal h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 10px; }
+    .modal p  { color: var(--muted); font-size: 0.86rem; margin-bottom: 20px; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 600px) {
+      .lot-row { grid-template-columns: 1fr; }
+      .section { padding: 20px 14px 60px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════ LOGIN ══════════════ -->
+<div id="login-view">
+  <div class="login-card">
+    <div class="logo">🔐</div>
+    <h1>Administration</h1>
+    <p>Accès réservé à la gestion du jeu concours.</p>
+
+    <div class="form-group">
+      <label for="login-pwd">Mot de passe</label>
+      <input type="password" id="login-pwd" placeholder="••••••••"
+        onkeydown="if(event.key==='Enter')doLogin()" autofocus />
+    </div>
+    <p id="login-error" style="color:var(--danger);font-size:0.83rem;margin-bottom:12px;display:none;">
+      Mot de passe incorrect.
+    </p>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="doLogin()">
+      Connexion →
+    </button>
+    <div style="margin-top:18px;">
+      <a href="jeu-concours.html" style="color:var(--muted);font-size:0.8rem;text-decoration:none;">
+        ← Retour au formulaire
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ APP ══════════════ -->
+<div id="app-view">
+
+  <div class="app-header">
+    <div class="brand">⚙️ Admin Jeu Concours <span>Panneau de gestion</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="jeu-concours.html" target="_blank" class="btn btn-white">👁️ Voir le formulaire</a>
+      <button class="btn btn-white" onclick="doLogout()">Déconnexion</button>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="tab-perso">🎨 Personnalisation</button>
+    <button class="tab-btn" data-tab="tab-participants">👥 Participants</button>
+    <button class="tab-btn" data-tab="tab-tirage">🎰 Tirage au sort</button>
+  </div>
+
+  <!-- ══ TAB : PERSONNALISATION ══ -->
+  <div id="tab-perso" class="tab-panel active">
+    <div class="section">
+
+      <!-- Logo + couleur -->
+      <div class="card">
+        <h3>🖼️ Logo & couleur du bandeau</h3>
+        <div class="form-group">
+          <label>Logo (PNG, JPG, SVG — max 2 Mo)</label>
+          <input type="file" id="logo-input" accept="image/*" onchange="onLogoChange(event)"
+            style="padding:8px;background:white;border:1.5px solid var(--border);border-radius:10px;width:100%;cursor:pointer;" />
+        </div>
+        <div id="logo-preview-wrap">
+          <img id="logo-preview" src="" alt="Aperçu logo" />
+          <br>
+          <button class="btn btn-danger" onclick="removeLogo()" id="btn-remove-logo" style="display:none;font-size:0.8rem;padding:7px 14px;">
+            🗑️ Supprimer le logo
+          </button>
+        </div>
+        <div class="form-group" style="margin-top:18px;">
+          <label for="cfg-couleur">Couleur du bandeau</label>
+          <div style="display:flex;align-items:center;gap:12px;margin-top:4px;">
+            <input type="color" id="cfg-couleur" value="#7c3aed"
+              style="width:52px;height:42px;padding:2px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;background:white;" />
+            <div>
+              <div style="font-size:0.82rem;color:var(--text);font-weight:600;" id="couleur-label">#7c3aed</div>
+              <div style="font-size:0.78rem;color:var(--muted);">Choisissez la couleur qui correspond à votre logo</div>
+            </div>
+            <div id="couleur-preview" style="flex:1;height:42px;border-radius:8px;background:#7c3aed;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Textes -->
+      <div class="card">
+        <h3>✏️ Textes de la page</h3>
+        <div class="form-group">
+          <label for="cfg-titre">Titre principal</label>
+          <input type="text" id="cfg-titre" placeholder="🎉 Jeu Concours" />
+        </div>
+        <div class="form-group">
+          <label for="cfg-soustitre">Sous-titre</label>
+          <input type="text" id="cfg-soustitre" placeholder="Participez et tentez de gagner !" />
+        </div>
+      </div>
+
+      <!-- Lots -->
+      <div class="card">
+        <h3>🏆 Lots à gagner</h3>
+        <p style="color:var(--muted);font-size:0.84rem;margin-bottom:16px;">
+          Définissez jusqu'à 3 lots. Ils apparaîtront sur le formulaire de participation.
+        </p>
+        <div id="lots-editor"></div>
+        <button class="btn btn-outline" onclick="addLot()" id="btn-add-lot" style="margin-top:8px;">
+          + Ajouter un lot
+        </button>
+      </div>
+
+      <!-- Mot de passe -->
+      <div class="card">
+        <h3>🔑 Mot de passe admin</h3>
+        <div class="form-group">
+          <label for="cfg-pwd">Nouveau mot de passe</label>
+          <input type="password" id="cfg-pwd" placeholder="Laisser vide pour ne pas changer" autocomplete="new-password" />
+        </div>
+        <div class="form-group">
+          <label for="cfg-pwd2">Confirmer le mot de passe</label>
+          <input type="password" id="cfg-pwd2" placeholder="Confirmation" autocomplete="new-password" />
+        </div>
+        <p id="pwd-msg" style="font-size:0.82rem;margin-bottom:10px;display:none;"></p>
+      </div>
+
+      <button class="btn btn-primary" style="font-size:1rem;padding:14px 32px;" onclick="saveConfig()">
+        💾 Enregistrer la configuration
+      </button>
+      <p id="save-msg" style="color:var(--success);font-size:0.85rem;margin-top:10px;display:none;">
+        ✅ Configuration enregistrée !
+      </p>
+
+    </div>
+  </div>
+
+  <!-- ══ TAB : PARTICIPANTS ══ -->
+  <div id="tab-participants" class="tab-panel">
+    <div class="section">
+
+      <div class="stats-row">
+        <div class="stat-card"><div class="num" id="s-total">0</div><div class="label">Total</div></div>
+        <div class="stat-card"><div class="num" id="s-optin">0</div><div class="label">Opt-in email</div></div>
+        <div class="stat-card"><div class="num" id="s-today">0</div><div class="label">Aujourd'hui</div></div>
+        <div class="stat-card"><div class="num" id="s-winners">0</div><div class="label">Gagnants</div></div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn btn-success" onclick="exportExcel()">📥 Excel (.xlsx)</button>
+        <button class="btn btn-outline" onclick="exportCSV()">📄 CSV</button>
+        <button class="btn btn-danger" onclick="openModal('modal-delete')">🗑️ Supprimer tout</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Prénom</th><th>Nom</th><th>Email</th>
+              <th>Téléphone</th><th>Naissance</th><th>Ville</th>
+              <th>Opt-in</th><th>Inscription</th><th>Statut</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr><td colspan="10" style="text-align:center;padding:30px;color:var(--muted);">Aucun participant.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══ TAB : TIRAGE ══ -->
+  <div id="tab-tirage" class="tab-panel">
+    <div class="section">
+
+      <div class="tirage-wrap">
+        <h3>🎰 Tirage au sort</h3>
+        <p>Désignez aléatoirement 3 gagnants parmi tous les participants.</p>
+
+        <div id="tirage-slot">— Prêt pour le tirage —</div>
+        <div id="winners-list"></div>
+
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+          <button id="btn-tirage" onclick="lancerTirage()">🎲 Lancer le tirage</button>
+          <button class="btn btn-outline" style="color:white;border-color:rgba(255,255,255,0.4);" onclick="openModal('modal-reset-tirage')">
+            Réinitialiser
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- ══ MODALS ══ -->
+<div class="modal-overlay" id="modal-delete">
+  <div class="modal">
+    <h3>⚠️ Supprimer tous les participants</h3>
+    <p>Cette action est irréversible. Tous les participants et les gagnants du tirage seront supprimés définitivement.</p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-delete')">Annuler</button>
+      <button class="btn" style="background:var(--danger);color:white;" onclick="deleteAll()">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-reset-tirage">
+  <div class="modal">
+    <h3>🔄 Réinitialiser le tirage</h3>
+    <p>Les gagnants actuels seront effacés. Vous pourrez relancer un nouveau tirage.</p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-reset-tirage')">Annuler</button>
+      <button class="btn btn-primary" onclick="resetTirage()">Réinitialiser</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════
+const CONFIG_KEY   = 'jeu_concours_config';
+const STORAGE_KEY  = 'jeu_concours_participants';
+const WINNERS_KEY  = 'jeu_concours_winners';
+const NB_WINNERS   = 3;
+
+function getConfig() {
+  try { return JSON.parse(localStorage.getItem(CONFIG_KEY)) || {}; }
+  catch { return {}; }
+}
+function saveConfigData(cfg) {
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+}
+function getParticipants() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { return []; }
+}
+function getWinners() {
+  try { return JSON.parse(localStorage.getItem(WINNERS_KEY)) || []; }
+  catch { return []; }
+}
+function saveWinners(list) { localStorage.setItem(WINNERS_KEY, JSON.stringify(list)); }
+
+// ═══════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════
+const DEFAULT_PWD  = 'admin1234';
+const ADMIN_PWD_KEY = 'jeu_concours_admin_pwd';
+
+function getAdminPwd() {
+  return localStorage.getItem(ADMIN_PWD_KEY) || DEFAULT_PWD;
+}
+
+function doLogin() {
+  const pwd = document.getElementById('login-pwd').value;
+  if (pwd === getAdminPwd()) {
+    document.getElementById('login-view').style.display = 'none';
+    document.getElementById('app-view').style.display   = 'block';
+    initApp();
+  } else {
+    document.getElementById('login-error').style.display = 'block';
+  }
+}
+document.getElementById('login-pwd').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+
+function doLogout() {
+  document.getElementById('app-view').style.display   = 'none';
+  document.getElementById('login-view').style.display = 'flex';
+  document.getElementById('login-pwd').value = '';
+}
+
+// ═══════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'tab-participants') renderParticipants();
+    if (btn.dataset.tab === 'tab-tirage')       renderTirage();
+  });
+});
+
+// ═══════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════
+function initApp() {
+  loadConfigForm();
+  renderParticipants();
+  renderTirage();
+}
+
+// ═══════════════════════════════════════
+//  PERSONNALISATION
+// ═══════════════════════════════════════
+function loadConfigForm() {
+  const cfg = getConfig();
+
+  if (cfg.logo) {
+    const img = document.getElementById('logo-preview');
+    img.src = cfg.logo;
+    img.style.display = 'block';
+    document.getElementById('btn-remove-logo').style.display = 'inline-flex';
+  }
+
+  // Couleur
+  const couleur = cfg.couleur || '#7c3aed';
+  document.getElementById('cfg-couleur').value = couleur;
+  document.getElementById('couleur-label').textContent = couleur;
+  document.getElementById('couleur-preview').style.background = couleur;
+
+  document.getElementById('cfg-titre').value     = cfg.titre     || '';
+  document.getElementById('cfg-soustitre').value = cfg.soustitre || '';
+
+  // Lots
+  lotsData = cfg.lots ? cfg.lots.map(l => ({...l})) : [];
+  renderLotsEditor();
+}
+
+// Live preview de la couleur
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('cfg-couleur').addEventListener('input', function() {
+    document.getElementById('couleur-label').textContent    = this.value;
+    document.getElementById('couleur-preview').style.background = this.value;
+  });
+});
+
+// Logo upload
+function onLogoChange(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { alert('Image trop lourde (max 2 Mo).'); return; }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const b64 = ev.target.result;
+    document.getElementById('logo-preview').src = b64;
+    document.getElementById('logo-preview').style.display = 'block';
+    document.getElementById('btn-remove-logo').style.display = 'inline-flex';
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeLogo() {
+  document.getElementById('logo-preview').src = '';
+  document.getElementById('logo-preview').style.display = 'none';
+  document.getElementById('btn-remove-logo').style.display = 'none';
+  document.getElementById('logo-input').value = '';
+}
+
+// Lots editor
+let lotsData = [];
+const RANK_LABELS = ['🥇 1er prix', '🥈 2e prix', '🥉 3e prix'];
+
+function renderLotsEditor() {
+  const wrap = document.getElementById('lots-editor');
+  wrap.innerHTML = lotsData.map((l, i) => `
+    <div style="background:#faf5ff;border-radius:12px;padding:16px;margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div style="font-size:0.85rem;font-weight:700;color:var(--primary);">${RANK_LABELS[i] || `Lot ${i+1}`}</div>
+        <button class="btn-remove" onclick="removeLot(${i})">✕ Supprimer</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div class="form-group" style="margin:0;">
+          <label>Nom du lot *</label>
+          <input type="text" value="${esc(l.nom)}" placeholder="ex: Bon d'achat 100€"
+            oninput="lotsData[${i}].nom=this.value" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>Description (facultatif)</label>
+          <input type="text" value="${esc(l.desc||'')}" placeholder="ex: Valable 6 mois"
+            oninput="lotsData[${i}].desc=this.value" />
+        </div>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label>Photo du lot (PNG, JPG — max 2 Mo)</label>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:6px;">
+          ${l.photo ? `<img src="${l.photo}" style="width:70px;height:70px;object-fit:cover;border-radius:8px;border:1.5px solid var(--border);flex-shrink:0;" />` : ''}
+          <div style="flex:1;">
+            <input type="file" accept="image/*" onchange="onLotPhotoChange(event,${i})"
+              style="padding:7px;background:white;border:1.5px solid var(--border);border-radius:8px;width:100%;cursor:pointer;font-size:0.83rem;" />
+            ${l.photo ? `<button onclick="removeLotPhoto(${i})" style="margin-top:6px;background:none;border:none;color:var(--danger);font-size:0.78rem;cursor:pointer;font-weight:600;">🗑️ Supprimer la photo</button>` : ''}
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('btn-add-lot').style.display = lotsData.length >= 3 ? 'none' : 'inline-flex';
+}
+
+function onLotPhotoChange(e, i) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { alert('Image trop lourde (max 2 Mo).'); return; }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    lotsData[i].photo = ev.target.result;
+    renderLotsEditor();
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeLotPhoto(i) {
+  lotsData[i].photo = null;
+  renderLotsEditor();
+}
+
+function addLot() {
+  if (lotsData.length >= 3) return;
+  lotsData.push({ nom: '', desc: '' });
+  renderLotsEditor();
+}
+
+function removeLot(i) {
+  lotsData.splice(i, 1);
+  renderLotsEditor();
+}
+
+function saveConfig() {
+  const cfg = getConfig();
+
+  // Logo
+  const imgSrc = document.getElementById('logo-preview').src;
+  cfg.logo = (imgSrc && imgSrc.startsWith('data:')) ? imgSrc : null;
+
+  // Couleur bandeau
+  cfg.couleur = document.getElementById('cfg-couleur').value || '#7c3aed';
+
+  cfg.titre     = document.getElementById('cfg-titre').value.trim()     || null;
+  cfg.soustitre = document.getElementById('cfg-soustitre').value.trim() || null;
+  cfg.lots      = lotsData.filter(l => l.nom.trim());
+
+  // Mot de passe
+  const p1 = document.getElementById('cfg-pwd').value;
+  const p2 = document.getElementById('cfg-pwd2').value;
+  const pwdMsg = document.getElementById('pwd-msg');
+  if (p1) {
+    if (p1 !== p2) {
+      pwdMsg.textContent = '❌ Les mots de passe ne correspondent pas.';
+      pwdMsg.style.color = 'var(--danger)';
+      pwdMsg.style.display = 'block';
+      return;
+    }
+    if (p1.length < 6) {
+      pwdMsg.textContent = '❌ Mot de passe trop court (6 caractères minimum).';
+      pwdMsg.style.color = 'var(--danger)';
+      pwdMsg.style.display = 'block';
+      return;
+    }
+    localStorage.setItem(ADMIN_PWD_KEY, p1);
+    pwdMsg.textContent = '✅ Mot de passe mis à jour.';
+    pwdMsg.style.color = 'var(--success)';
+    pwdMsg.style.display = 'block';
+    document.getElementById('cfg-pwd').value  = '';
+    document.getElementById('cfg-pwd2').value = '';
+  } else {
+    pwdMsg.style.display = 'none';
+  }
+
+  saveConfigData(cfg);
+
+  const msg = document.getElementById('save-msg');
+  msg.style.display = 'block';
+  setTimeout(() => msg.style.display = 'none', 3000);
+}
+
+// ═══════════════════════════════════════
+//  PARTICIPANTS TABLE
+// ═══════════════════════════════════════
+function renderParticipants() {
+  const list    = getParticipants();
+  const winners = new Set(getWinners().map(w => w.id));
+  const today   = new Date().toLocaleDateString('fr-FR');
+
+  document.getElementById('s-total').textContent   = list.length;
+  document.getElementById('s-optin').textContent   = list.filter(p => p.optin==='Oui').length;
+  document.getElementById('s-today').textContent   = list.filter(p => p.date===today).length;
+  document.getElementById('s-winners').textContent = getWinners().length;
+
+  const tbody = document.getElementById('table-body');
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:30px;color:var(--muted);">Aucun participant pour le moment.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map((p, i) => `
+    <tr>
+      <td class="muted">${i+1}</td>
+      <td>${esc(p.prenom)}</td>
+      <td>${esc(p.nom)}</td>
+      <td>${esc(p.email)}</td>
+      <td>${esc(p.telephone)}</td>
+      <td>${esc(p.ddn)}</td>
+      <td>${esc(p.ville||'—')}</td>
+      <td>${p.optin==='Oui' ? '<span class="badge badge-optin">✅ Oui</span>' : '—'}</td>
+      <td class="muted">${p.date} ${p.heure}</td>
+      <td>${winners.has(p.id) ? '<span class="badge badge-winner">🏆 Gagnant</span>' : '—'}</td>
+    </tr>
+  `).join('');
+}
+
+// ═══════════════════════════════════════
+//  TIRAGE
+// ═══════════════════════════════════════
+function renderTirage() {
+  const winners = getWinners();
+  document.getElementById('s-winners').textContent = winners.length;
+  if (winners.length > 0) {
+    showWinners(winners);
+    document.getElementById('btn-tirage').disabled = true;
+    document.getElementById('tirage-slot').textContent = '✅ Tirage effectué !';
+  }
+}
+
+function lancerTirage() {
+  const list = getParticipants();
+  if (list.length < NB_WINNERS) {
+    alert(`Il faut au moins ${NB_WINNERS} participants pour lancer le tirage.`);
+    return;
+  }
+
+  document.getElementById('btn-tirage').disabled = true;
+  document.getElementById('winners-list').innerHTML = '';
+
+  // Mélange Fisher-Yates
+  const pool = [...list];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const drawn = pool.slice(0, NB_WINNERS);
+
+  // Animation
+  const slot = document.getElementById('tirage-slot');
+  const names = list.map(p => `${p.prenom} ${p.nom}`);
+  let count = 0;
+  const iv = setInterval(() => {
+    slot.classList.add('spin');
+    slot.textContent = names[Math.floor(Math.random() * names.length)];
+    if (++count >= 45) {
+      clearInterval(iv);
+      slot.classList.remove('spin');
+      slot.textContent = '🎉 Résultats !';
+      drawn.forEach((w, i) => {
+        setTimeout(() => {
+          addWinnerItem(w, i + 1);
+          if (i === NB_WINNERS - 1) {
+            saveWinners(drawn);
+            renderParticipants();
+          }
+        }, i * 600);
+      });
+    }
+  }, 80);
+}
+
+function addWinnerItem(p, rank) {
+  const el = document.createElement('div');
+  el.className = 'winner-item';
+  el.innerHTML = `
+    <div class="w-rank">${rank}</div>
+    <div>
+      <div class="w-name">${esc(p.prenom)} ${esc(p.nom)}</div>
+      <div class="w-contact">${esc(p.email)} · ${esc(p.telephone)}</div>
+    </div>`;
+  document.getElementById('winners-list').appendChild(el);
+}
+
+function showWinners(winners) {
+  document.getElementById('winners-list').innerHTML = '';
+  winners.forEach((w, i) => addWinnerItem(w, i + 1));
+}
+
+function resetTirage() {
+  saveWinners([]);
+  document.getElementById('winners-list').innerHTML = '';
+  document.getElementById('tirage-slot').textContent = '— Prêt pour le tirage —';
+  document.getElementById('btn-tirage').disabled = false;
+  renderParticipants();
+  closeModal('modal-reset-tirage');
+}
+
+// ═══════════════════════════════════════
+//  EXPORT
+// ═══════════════════════════════════════
+function exportCSV() {
+  const list = getParticipants();
+  if (!list.length) { alert('Aucun participant à exporter.'); return; }
+  const winners = new Set(getWinners().map(w => w.id));
+  const headers = ['N°','Prénom','Nom','Email','Téléphone','Date de naissance','Ville','Opt-in email','Date inscription','Heure','Gagnant'];
+  const rows = list.map((p, i) => [
+    i+1, p.prenom, p.nom, p.email, p.telephone, p.ddn,
+    p.ville||'', p.optin, p.date, p.heure, winners.has(p.id)?'Oui':'Non'
+  ]);
+  const csv = [headers,...rows].map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  dl('﻿'+csv, 'participants.csv', 'text/csv;charset=utf-8;');
+}
+
+function exportExcel() {
+  const list = getParticipants();
+  if (!list.length) { alert('Aucun participant à exporter.'); return; }
+  const winners = new Set(getWinners().map(w => w.id));
+  const data = [
+    ['N°','Prénom','Nom','Email','Téléphone','Date de naissance','Ville','Opt-in email','Date inscription','Heure','Gagnant'],
+    ...list.map((p, i) => [
+      i+1, p.prenom, p.nom, p.email, p.telephone, p.ddn,
+      p.ville||'', p.optin, p.date, p.heure, winners.has(p.id)?'Oui':'Non'
+    ])
+  ];
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  ws['!cols'] = [{wch:4},{wch:14},{wch:16},{wch:28},{wch:16},{wch:16},{wch:14},{wch:12},{wch:16},{wch:8},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Participants');
+
+  const winList = getWinners();
+  if (winList.length) {
+    const wsW = XLSX.utils.aoa_to_sheet([
+      ['Rang','Prénom','Nom','Email','Téléphone'],
+      ...winList.map((w,i) => [i+1, w.prenom, w.nom, w.email, w.telephone])
+    ]);
+    wsW['!cols'] = [{wch:6},{wch:14},{wch:16},{wch:28},{wch:16}];
+    XLSX.utils.book_append_sheet(wb, wsW, 'Gagnants');
+  }
+  XLSX.writeFile(wb, 'participants.xlsx');
+}
+
+function deleteAll() {
+  localStorage.setItem(STORAGE_KEY, '[]');
+  saveWinners([]);
+  closeModal('modal-delete');
+  renderParticipants();
+  resetTirage();
+}
+
+// ═══════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════
+function esc(s) {
+  return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function dl(content, name, type) {
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([content],{type})), download: name
+  });
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+</script>
+</body>
+</html>

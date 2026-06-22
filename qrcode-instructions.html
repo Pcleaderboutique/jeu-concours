@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Code – Jeu Concours</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #f5f3ff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 40px 36px;
+      box-shadow: 0 8px 40px rgba(124,58,237,0.15);
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+    }
+    h1 { font-size: 1.6rem; font-weight: 800; color: #7c3aed; margin-bottom: 6px; }
+    .subtitle { color: #6b7280; font-size: 0.92rem; margin-bottom: 28px; }
+
+    #qr-container {
+      display: inline-block;
+      padding: 16px;
+      background: white;
+      border: 3px solid #7c3aed;
+      border-radius: 16px;
+      margin-bottom: 24px;
+    }
+
+    .url-box {
+      background: #f5f3ff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.82rem;
+      color: #4c1d95;
+      word-break: break-all;
+      margin-bottom: 20px;
+      font-family: monospace;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 12px 24px;
+      background: linear-gradient(135deg, #7c3aed, #5b21b6);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin: 6px;
+      transition: all 0.2s;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(124,58,237,0.35); }
+
+    .info-box {
+      background: #fef3c7;
+      border: 1.5px solid #f59e0b;
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 20px;
+      font-size: 0.84rem;
+      color: #92400e;
+      text-align: left;
+      line-height: 1.6;
+    }
+    .info-box strong { display: block; margin-bottom: 6px; font-size: 0.88rem; }
+
+    .step { margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>📲 QR Code Jeu Concours</h1>
+  <p class="subtitle">Scannez ce QR code pour accéder au formulaire de participation</p>
+
+  <div id="qr-container">
+    <div id="qrcode"></div>
+  </div>
+
+  <div class="url-box" id="url-display">Chargement...</div>
+
+  <div>
+    <button class="btn" onclick="downloadQR()">⬇️ Télécharger le QR code</button>
+    <button class="btn" style="background:linear-gradient(135deg,#10b981,#059669);" onclick="window.open(getURL())">🔗 Tester le lien</button>
+  </div>
+
+  <div class="info-box">
+    <strong>📋 Instructions d'utilisation</strong>
+    <div class="step">1. Hébergez le fichier <code>jeu-concours.html</code> sur un serveur web ou service d'hébergement (ex: GitHub Pages, Netlify, votre propre serveur).</div>
+    <div class="step">2. Entrez l'URL du fichier hébergé dans le champ ci-dessous, le QR code se génère automatiquement.</div>
+    <div class="step">3. Imprimez ou affichez ce QR code en magasin.</div>
+    <div class="step">4. Accédez au panneau Admin via le bouton ⚙️ en haut à droite (mot de passe : <strong>admin1234</strong>).</div>
+  </div>
+
+  <div style="margin-top:20px;">
+    <label style="font-size:0.85rem;font-weight:600;color:#374151;display:block;margin-bottom:8px;">🔗 Entrez l'URL de votre formulaire :</label>
+    <input type="url" id="custom-url" placeholder="https://votre-site.com/jeu-concours.html"
+      style="width:100%;padding:11px 14px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:0.9rem;"
+      oninput="updateQR(this.value)" />
+  </div>
+</div>
+
+<script>
+let qrInstance = null;
+
+function getURL() {
+  return document.getElementById('custom-url').value || window.location.href.replace('qrcode-instructions.html','jeu-concours.html');
+}
+
+function generateQR(url) {
+  const container = document.getElementById('qrcode');
+  container.innerHTML = '';
+  qrInstance = new QRCode(container, {
+    text: url,
+    width: 220,
+    height: 220,
+    colorDark: '#4c1d95',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.H
+  });
+  document.getElementById('url-display').textContent = url;
+}
+
+function updateQR(url) {
+  if (url.trim()) generateQR(url.trim());
+}
+
+function downloadQR() {
+  setTimeout(() => {
+    const canvas = document.querySelector('#qrcode canvas');
+    if (!canvas) { alert('Générez d\'abord un QR code en entrant une URL.'); return; }
+    const a = document.createElement('a');
+    a.download = 'qrcode-jeu-concours.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  }, 200);
+}
+
+// Init avec URL locale
+const defaultURL = window.location.href.replace('qrcode-instructions.html', 'jeu-concours.html');
+generateQR(defaultURL);
+</script>
+</body>
+</html>

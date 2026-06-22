@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Jeu Concours</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#7c3aed" />
+
+  <!-- iOS PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Jeu Concours" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
+  <!-- Android / Chrome -->
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <style>
+    :root {
+      --primary: #7c3aed;
+      --primary-dark: #5b21b6;
+      --accent: #f59e0b;
+      --bg: #f5f3ff;
+      --card: #ffffff;
+      --text: #1e1b4b;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --success: #10b981;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      padding: 28px 20px 28px;
+      text-align: center;
+      padding-top: calc(28px + env(safe-area-inset-top));
+    }
+    #logo-wrapper {
+      display: none;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+    #header-logo {
+      max-height: 220px;
+      max-width: 340px;
+      width: auto;
+      object-fit: contain;
+      display: block;
+      background: white;
+      border-radius: 14px;
+      padding: 14px 24px;
+      box-shadow: 0 6px 28px rgba(0,0,0,0.25);
+    }
+    #header-title {
+      color: white;
+      font-size: 1.7rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    #header-subtitle {
+      color: rgba(255,255,255,0.82);
+      font-size: 0.92rem;
+      margin-top: 4px;
+    }
+
+    /* ─── LOTS ─── */
+    #lots-section {
+      max-width: 520px;
+      margin: 24px auto 0;
+      padding: 0 16px;
+      display: none;
+    }
+    .lots-card {
+      background: linear-gradient(135deg, #fffbeb, #fef3c7);
+      border: 2px solid #f59e0b;
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .lots-card h3 {
+      color: #92400e;
+      font-size: 1rem;
+      font-weight: 800;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .lot-item {
+      display: flex;
+      flex-direction: column;
+      padding: 16px 0;
+      border-bottom: 1px solid #fde68a;
+      gap: 12px;
+    }
+    .lot-item:last-child { border-bottom: none; }
+    .lot-photo {
+      width: 100%;
+      max-height: 240px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 2px solid #fde68a;
+      display: block;
+    }
+    .lot-rank {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+    .lot-rank.r1 { background: #f59e0b; color: #1e1b4b; }
+    .lot-rank.r2 { background: #9ca3af; color: white; }
+    .lot-rank.r3 { background: #d97706; color: white; }
+    .lot-name { font-weight: 700; font-size: 0.95rem; color: #78350f; }
+    .lot-desc { font-size: 0.8rem; color: #92400e; margin-top: 2px; }
+
+    /* ─── FORM ─── */
+    #form-wrap {
+      max-width: 520px;
+      margin: 24px auto 40px;
+      padding: 0 16px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 28px 22px;
+      box-shadow: 0 4px 20px rgba(124,58,237,0.10);
+    }
+    .card h2 { font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+    .card .subtitle { color: var(--muted); font-size: 0.87rem; margin-bottom: 22px; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.93rem;
+      color: var(--text);
+      background: #fafafa;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(124,58,237,0.12);
+      background: white;
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .checkbox-group {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .checkbox-group input[type="checkbox"] {
+      width: 18px; height: 18px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .checkbox-group label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 400;
+      margin: 0;
+    }
+
+    .btn-submit {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      margin-top: 18px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-submit:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(124,58,237,0.35); }
+
+    #form-error {
+      color: var(--danger);
+      font-size: 0.83rem;
+      margin-top: 8px;
+      display: none;
+    }
+
+    /* ─── SUCCESS ─── */
+    #success-view {
+      display: none;
+      text-align: center;
+      padding: 50px 24px;
+      max-width: 420px;
+      margin: 0 auto;
+    }
+    #success-view .icon { font-size: 5rem; margin-bottom: 16px; }
+    #success-view h2 { color: var(--success); font-size: 1.5rem; font-weight: 800; }
+    #success-view p  { color: var(--muted); margin: 10px 0 24px; font-size: 0.93rem; line-height: 1.6; }
+    .btn-new {
+      display: inline-block;
+      padding: 12px 28px;
+      border: 2px solid var(--primary);
+      border-radius: 10px;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.93rem;
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-new:hover { background: var(--primary); color: white; }
+
+    /* ─── INSTALL BANNER ─── */
+    #install-banner {
+      display: none;
+      position: fixed;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      left: 16px; right: 16px;
+      background: white;
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+      z-index: 100;
+      align-items: center;
+      gap: 14px;
+    }
+    #install-banner.show { display: flex; }
+    #install-banner .icon { font-size: 2rem; flex-shrink: 0; }
+    #install-banner .txt  { flex: 1; }
+    #install-banner .txt strong { display: block; font-size: 0.92rem; color: var(--text); }
+    #install-banner .txt span   { font-size: 0.78rem; color: var(--muted); }
+    #install-banner .actions    { display: flex; gap: 8px; flex-shrink: 0; }
+    .btn-install {
+      padding: 8px 16px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-dismiss {
+      padding: 8px 12px;
+      background: transparent;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.83rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    @media (max-width: 480px) {
+      .form-row { grid-template-columns: 1fr; }
+      #header-title { font-size: 1.4rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div id="logo-wrapper">
+    <img id="header-logo" src="" alt="Logo" />
+  </div>
+  <div id="header-title">🎉 Jeu Concours</div>
+  <div id="header-subtitle">Participez et tentez de gagner !</div>
+</header>
+
+<!-- LOTS -->
+<div id="lots-section">
+  <div class="lots-card">
+    <h3>🏆 Lots à gagner</h3>
+    <div id="lots-list"></div>
+  </div>
+</div>
+
+<!-- FORM -->
+<div id="form-wrap">
+  <div class="card" id="form-card">
+    <h2>📋 Fiche de participation</h2>
+    <p class="subtitle">Remplissez ce formulaire pour participer au tirage au sort. Bonne chance !</p>
+
+    <form id="participation-form" novalidate>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="prenom">Prénom *</label>
+          <input type="text" id="prenom" placeholder="Jean" autocomplete="given-name" required />
+        </div>
+        <div class="form-group">
+          <label for="nom">Nom *</label>
+          <input type="text" id="nom" placeholder="Dupont" autocomplete="family-name" required />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="email">Adresse e-mail *</label>
+        <input type="email" id="email" placeholder="jean.dupont@email.com" autocomplete="email" inputmode="email" required />
+      </div>
+
+      <div class="form-group">
+        <label for="telephone">Téléphone *</label>
+        <input type="tel" id="telephone" placeholder="06 12 34 56 78" autocomplete="tel" inputmode="tel" required />
+      </div>
+
+      <div class="form-group">
+        <label for="ddn">Date de naissance *</label>
+        <input type="date" id="ddn" required />
+      </div>
+
+      <div class="form-group">
+        <label for="ville">Ville</label>
+        <input type="text" id="ville" placeholder="Paris" autocomplete="address-level2" />
+      </div>
+
+      <div class="form-group">
+        <div class="checkbox-group">
+          <input type="checkbox" id="rgpd" required />
+          <label for="rgpd">J'accepte que mes informations soient utilisées dans le cadre de ce jeu concours et conservées dans la base de données client. *</label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <div class="checkbox-group">
+          <input type="checkbox" id="optin" />
+          <label for="optin">J'accepte de recevoir des offres et promotions par e-mail.</label>
+        </div>
+      </div>
+
+      <p id="form-error"></p>
+      <button type="submit" class="btn-submit">🚀 Je participe !</button>
+    </form>
+  </div>
+
+  <!-- SUCCESS -->
+  <div id="success-view">
+    <div class="icon">🎊</div>
+    <h2>Merci pour votre participation !</h2>
+    <p>Votre fiche a bien été enregistrée.<br>Le tirage au sort aura lieu prochainement.<br><strong>Bonne chance !</strong></p>
+    <button class="btn-new" onclick="resetForm()">Nouvelle participation</button>
+  </div>
+</div>
+
+<!-- INSTALL BANNER -->
+<div id="install-banner">
+  <div class="icon">📲</div>
+  <div class="txt">
+    <strong>Installer l'application</strong>
+    <span>Accès rapide depuis votre écran d'accueil</span>
+  </div>
+  <div class="actions">
+    <button class="btn-install" id="btn-install">Installer</button>
+    <button class="btn-dismiss" onclick="dismissInstall()">✕</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+//  STORAGE KEYS
+// ═══════════════════════════════════════
+const STORAGE_KEY = 'jeu_concours_participants';
+const CONFIG_KEY  = 'jeu_concours_config';
+
+// ═══════════════════════════════════════
+//  CONFIG (logo, titre, lots)
+// ═══════════════════════════════════════
+function getConfig() {
+  try { return JSON.parse(localStorage.getItem(CONFIG_KEY)) || {}; }
+  catch { return {}; }
+}
+
+function applyConfig() {
+  const cfg = getConfig();
+
+  // Couleur du bandeau
+  if (cfg.couleur) {
+    document.querySelector('header').style.background = cfg.couleur;
+  }
+
+  // Logo
+  const logo    = document.getElementById('header-logo');
+  const wrapper = document.getElementById('logo-wrapper');
+  if (cfg.logo) {
+    logo.src = cfg.logo;
+    wrapper.style.display = 'flex';
+  }
+
+  // Titre & sous-titre
+  if (cfg.titre)     document.getElementById('header-title').textContent    = cfg.titre;
+  if (cfg.soustitre) document.getElementById('header-subtitle').textContent = cfg.soustitre;
+
+  // Lots
+  const lots = cfg.lots || [];
+  const section = document.getElementById('lots-section');
+  const list    = document.getElementById('lots-list');
+  if (lots.length > 0) {
+    const icons = ['🥇','🥈','🥉'];
+    const cls   = ['r1','r2','r3'];
+    list.innerHTML = lots.map((l, i) => `
+      <div class="lot-item">
+        ${l.photo ? `<img class="lot-photo" src="${l.photo}" alt="${esc(l.nom)}" />` : ''}
+        <div style="display:flex;align-items:center;gap:10px;">
+          ${!l.photo ? `<div class="lot-rank ${cls[i]||'r3'}">${icons[i]||i+1}</div>` : ''}
+          <div>
+            <div class="lot-name">${icons[i]||''} ${esc(l.nom)}</div>
+            ${l.desc ? `<div class="lot-desc">${esc(l.desc)}</div>` : ''}
+          </div>
+        </div>
+      </div>
+    `).join('');
+    section.style.display = 'block';
+  }
+}
+
+function esc(str) {
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ═══════════════════════════════════════
+//  PARTICIPANTS
+// ═══════════════════════════════════════
+function getParticipants() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { return []; }
+}
+function saveParticipants(list) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+}
+
+// ═══════════════════════════════════════
+//  FORM
+// ═══════════════════════════════════════
+document.getElementById('participation-form').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const err = document.getElementById('form-error');
+  err.style.display = 'none';
+
+  const prenom    = document.getElementById('prenom').value.trim();
+  const nom       = document.getElementById('nom').value.trim();
+  const email     = document.getElementById('email').value.trim();
+  const telephone = document.getElementById('telephone').value.trim();
+  const ddn       = document.getElementById('ddn').value;
+  const ville     = document.getElementById('ville').value.trim();
+  const rgpd      = document.getElementById('rgpd').checked;
+  const optin     = document.getElementById('optin').checked;
+
+  if (!prenom || !nom || !email || !telephone || !ddn) {
+    err.textContent = 'Veuillez remplir tous les champs obligatoires (*).';
+    err.style.display = 'block'; return;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    err.textContent = 'Adresse e-mail invalide.';
+    err.style.display = 'block'; return;
+  }
+  if (!rgpd) {
+    err.textContent = 'Vous devez accepter la politique de confidentialité pour participer.';
+    err.style.display = 'block'; return;
+  }
+
+  const birth = new Date(ddn);
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  if (today.getMonth() - birth.getMonth() < 0 ||
+      (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age--;
+  if (age < 18) {
+    err.textContent = 'Vous devez avoir au moins 18 ans pour participer.';
+    err.style.display = 'block'; return;
+  }
+
+  const list = getParticipants();
+  if (list.some(p => p.email.toLowerCase() === email.toLowerCase())) {
+    err.textContent = 'Cette adresse e-mail est déjà enregistrée.';
+    err.style.display = 'block'; return;
+  }
+
+  list.push({
+    id: Date.now(), prenom, nom, email, telephone, ddn, ville,
+    optin: optin ? 'Oui' : 'Non',
+    date:  new Date().toLocaleDateString('fr-FR'),
+    heure: new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' })
+  });
+  saveParticipants(list);
+
+  document.getElementById('form-card').style.display    = 'none';
+  document.getElementById('success-view').style.display = 'block';
+});
+
+function resetForm() {
+  document.getElementById('participation-form').reset();
+  document.getElementById('form-error').style.display = 'none';
+  document.getElementById('form-card').style.display    = 'block';
+  document.getElementById('success-view').style.display = 'none';
+}
+
+// ═══════════════════════════════════════
+//  PWA — Service Worker
+// ═══════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ═══════════════════════════════════════
+//  PWA — Install prompt (Android/Chrome)
+// ═══════════════════════════════════════
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').classList.add('show');
+});
+
+document.getElementById('btn-install').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') dismissInstall();
+  deferredPrompt = null;
+});
+
+function dismissInstall() {
+  document.getElementById('install-banner').classList.remove('show');
+}
+
+window.addEventListener('appinstalled', dismissInstall);
+
+// Init
+applyConfig();
+</script>
+</body>
+</html>

@@ -348,6 +348,7 @@
     <button class="tab-btn active" data-tab="tab-perso">🎨 Personnalisation</button>
     <button class="tab-btn" data-tab="tab-participants">👥 Participants</button>
     <button class="tab-btn" data-tab="tab-tirage">🎰 Tirage au sort</button>
+    <button class="tab-btn" data-tab="tab-historique">📚 Historique</button>
   </div>
 
   <!-- ══ TAB : PERSONNALISATION ══ -->
@@ -429,6 +430,14 @@
         ✅ Configuration enregistrée !
       </p>
 
+      <div class="card" style="margin-top:30px;border:2px solid var(--danger);">
+        <h3 style="color:var(--danger);">🏁 Clôturer ce jeu concours</h3>
+        <p style="color:var(--muted);font-size:0.84rem;margin-bottom:16px;">
+          Archive le jeu actuel (participants, gagnants, configuration) dans l'historique et repart sur un jeu vierge avec le même lien public.
+        </p>
+        <button class="btn btn-danger" onclick="openModal('modal-cloturer')">🏁 Clôturer et démarrer un nouveau jeu</button>
+      </div>
+
     </div>
   </div>
 
@@ -489,6 +498,15 @@
     </div>
   </div>
 
+  <!-- ══ TAB : HISTORIQUE ══ -->
+  <div id="tab-historique" class="tab-panel">
+    <div class="section">
+      <div id="historique-list">
+        <p style="color:var(--muted);font-size:0.88rem;text-align:center;padding:30px;">Aucun jeu concours archivé pour le moment.</p>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <!-- ══ MODALS ══ -->
@@ -510,6 +528,17 @@
     <div class="modal-actions">
       <button class="btn btn-outline" onclick="closeModal('modal-reset-tirage')">Annuler</button>
       <button class="btn btn-primary" onclick="resetTirage()">Réinitialiser</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-cloturer">
+  <div class="modal">
+    <h3>🏁 Clôturer ce jeu concours</h3>
+    <p>Le jeu actuel (participants, gagnants, configuration) sera archivé dans l'historique. Un jeu vierge démarrera ensuite, accessible au même lien public.</p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-cloturer')">Annuler</button>
+      <button class="btn" style="background:var(--danger);color:white;" onclick="cloturerJeu()">Clôturer</button>
     </div>
   </div>
 </div>
@@ -597,6 +626,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.getElementById(btn.dataset.tab).classList.add('active');
     if (btn.dataset.tab === 'tab-participants') renderParticipants();
     if (btn.dataset.tab === 'tab-tirage')       renderTirage();
+    if (btn.dataset.tab === 'tab-historique')   renderHistorique();
   });
 });
 
@@ -876,11 +906,19 @@ function lancerTirage() {
 function addWinnerItem(p, rank) {
   const el = document.createElement('div');
   el.className = 'winner-item';
+  el.style.flexWrap = 'wrap';
+  const lot = (getConfig().lots || [])[rank - 1];
   el.innerHTML = `
     <div class="w-rank">${rank}</div>
-    <div>
+    <div style="flex:1;min-width:160px;">
       <div class="w-name">${esc(p.prenom)} ${esc(p.nom)}</div>
       <div class="w-contact">${esc(p.email)} · ${esc(p.telephone)}</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${p.valide
+        ? '<span class="badge badge-optin">✅ Validé</span>'
+        : `<button class="btn btn-white" style="font-size:0.78rem;padding:7px 12px;" onclick="validerGagnant(${p.id})">✅ Valider</button>`}
+      <button class="btn btn-white" style="font-size:0.78rem;padding:7px 12px;" onclick="contacterGagnant(${p.id})">📧 Contacter</button>
     </div>`;
   document.getElementById('winners-list').appendChild(el);
 }
@@ -888,6 +926,24 @@ function addWinnerItem(p, rank) {
 function showWinners(winners) {
   document.getElementById('winners-list').innerHTML = '';
   winners.forEach((w, i) => addWinnerItem(w, i + 1));
+}
+
+function validerGagnant(id) {
+  const winners = getWinners().map(w => w.id === id ? { ...w, valide: true } : w);
+  saveWinners(winners);
+}
+
+function contacterGagnant(id) {
+  const winners = getWinners();
+  const idx = winners.findIndex(w => w.id === id);
+  if (idx === -1) return;
+  const p   = winners[idx];
+  const lot = (getConfig().lots || [])[idx];
+  const sujet = `Félicitations, vous avez gagné le jeu concours !`;
+  const corps = `Bonjour ${p.prenom},\n\nFélicitations ! Vous faites partie des gagnants de notre jeu concours` +
+    (lot && lot.nom ? ` et remportez : ${lot.nom}.` : '.') +
+    `\n\nMerci de nous contacter pour récupérer votre lot.\n\nL'équipe`;
+  window.location.href = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}`;
 }
 
 function resetTirage() {
@@ -950,6 +1006,62 @@ function deleteAll() {
   closeModal('modal-delete');
   renderParticipants();
   resetTirage();
+}
+
+// ═══════════════════════════════════════
+//  HISTORIQUE / CLÔTURE
+// ═══════════════════════════════════════
+async function cloturerJeu() {
+  const cfg = getConfig();
+  const archive = {
+    titre: cfg.titre || 'Jeu concours',
+    archivedAt: new Date().toLocaleDateString('fr-FR') + ' ' + new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }),
+    config: cfg,
+    participants: getParticipants(),
+    winners: getWinners()
+  };
+  await db.ref('archives').push(archive);
+
+  const keptPwd = cfg.adminPwd;
+  cachedConfig = keptPwd ? { adminPwd: keptPwd } : {};
+  cachedParticipants = [];
+  cachedWinners = [];
+  await db.ref('config').set(cachedConfig);
+  await db.ref('participants').set([]);
+  await db.ref('winners').set([]);
+
+  closeModal('modal-cloturer');
+  document.querySelector('.tab-btn[data-tab="tab-perso"]').click();
+  loadConfigForm();
+  document.getElementById('save-msg').textContent = '✅ Jeu archivé, nouveau jeu prêt !';
+  document.getElementById('save-msg').style.display = 'block';
+  setTimeout(() => document.getElementById('save-msg').style.display = 'none', 4000);
+}
+
+function renderHistorique() {
+  const wrap = document.getElementById('historique-list');
+  db.ref('archives').once('value').then(snap => {
+    const val = snap.val() || {};
+    const entries = Object.entries(val).sort((a, b) => (b[1].archivedAt||'').localeCompare(a[1].archivedAt||''));
+    if (!entries.length) {
+      wrap.innerHTML = '<p style="color:var(--muted);font-size:0.88rem;text-align:center;padding:30px;">Aucun jeu concours archivé pour le moment.</p>';
+      return;
+    }
+    wrap.innerHTML = entries.map(([id, a]) => {
+      const winners = a.winners || [];
+      return `
+      <div class="card">
+        <h3>📦 ${esc(a.titre)} <span style="color:var(--muted);font-weight:400;font-size:0.78rem;">— clôturé le ${esc(a.archivedAt)}</span></h3>
+        <p style="font-size:0.85rem;color:var(--muted);margin-bottom:10px;">${(a.participants||[]).length} participant(s)</p>
+        ${winners.length ? `
+          <div style="font-size:0.85rem;font-weight:700;color:var(--primary);margin-bottom:6px;">🏆 Gagnants</div>
+          <ul style="margin-left:18px;font-size:0.85rem;color:var(--text);">
+            ${winners.map(w => `<li>${esc(w.prenom)} ${esc(w.nom)} — ${esc(w.email)} ${w.valide ? '✅' : ''}</li>`).join('')}
+          </ul>
+        ` : '<p style="font-size:0.83rem;color:var(--muted);">Aucun tirage effectué.</p>'}
+      </div>`;
+    }).join('');
+  });
 }
 
 // ═══════════════════════════════════════

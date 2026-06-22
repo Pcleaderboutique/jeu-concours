@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Admin – Jeu Concours</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="firebase-config.js"></script>
   <style>
     :root {
       --primary: #7c3aed;
@@ -310,12 +313,15 @@
     <div class="form-group">
       <label for="login-pwd">Mot de passe</label>
       <input type="password" id="login-pwd" placeholder="••••••••"
-        onkeydown="if(event.key==='Enter')doLogin()" autofocus />
+        onkeydown="if(event.key==='Enter')doLogin()" autofocus disabled />
     </div>
     <p id="login-error" style="color:var(--danger);font-size:0.83rem;margin-bottom:12px;display:none;">
       Mot de passe incorrect.
     </p>
-    <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="doLogin()">
+    <p id="login-loading" style="color:var(--muted);font-size:0.83rem;margin-bottom:12px;">
+      Connexion au serveur…
+    </p>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="doLogin()" id="btn-login" disabled>
       Connexion →
     </button>
     <div style="margin-top:18px;">
@@ -512,36 +518,31 @@
 // ═══════════════════════════════════════
 //  CONFIG
 // ═══════════════════════════════════════
-const CONFIG_KEY   = 'jeu_concours_config';
-const STORAGE_KEY  = 'jeu_concours_participants';
-const WINNERS_KEY  = 'jeu_concours_winners';
 const NB_WINNERS   = 3;
 
-function getConfig() {
-  try { return JSON.parse(localStorage.getItem(CONFIG_KEY)) || {}; }
-  catch { return {}; }
-}
+let cachedConfig      = {};
+let cachedParticipants = [];
+let cachedWinners      = [];
+
+function getConfig() { return cachedConfig; }
 function saveConfigData(cfg) {
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+  cachedConfig = cfg;
+  return db.ref('config').set(cfg);
 }
-function getParticipants() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
-  catch { return []; }
+function getParticipants() { return cachedParticipants; }
+function getWinners() { return cachedWinners; }
+function saveWinners(list) {
+  cachedWinners = list;
+  return db.ref('winners').set(list);
 }
-function getWinners() {
-  try { return JSON.parse(localStorage.getItem(WINNERS_KEY)) || []; }
-  catch { return []; }
-}
-function saveWinners(list) { localStorage.setItem(WINNERS_KEY, JSON.stringify(list)); }
 
 // ═══════════════════════════════════════
 //  AUTH
 // ═══════════════════════════════════════
 const DEFAULT_PWD  = 'admin1234';
-const ADMIN_PWD_KEY = 'jeu_concours_admin_pwd';
 
 function getAdminPwd() {
-  return localStorage.getItem(ADMIN_PWD_KEY) || DEFAULT_PWD;
+  return cachedConfig.adminPwd || DEFAULT_PWD;
 }
 
 function doLogin() {
@@ -563,6 +564,27 @@ function doLogout() {
   document.getElementById('login-view').style.display = 'flex';
   document.getElementById('login-pwd').value = '';
 }
+
+// ═══════════════════════════════════════
+//  FIREBASE LISTENERS
+// ═══════════════════════════════════════
+db.ref('config').on('value', snap => {
+  cachedConfig = snap.val() || {};
+  document.getElementById('login-pwd').disabled = false;
+  document.getElementById('btn-login').disabled = false;
+  document.getElementById('login-loading').style.display = 'none';
+  if (document.getElementById('app-view').style.display === 'block') loadConfigForm();
+});
+db.ref('participants').on('value', snap => {
+  const val = snap.val() || [];
+  cachedParticipants = Array.isArray(val) ? val.filter(Boolean) : Object.values(val);
+  if (document.getElementById('app-view').style.display === 'block') renderParticipants();
+});
+db.ref('winners').on('value', snap => {
+  const val = snap.val() || [];
+  cachedWinners = Array.isArray(val) ? val.filter(Boolean) : Object.values(val);
+  if (document.getElementById('app-view').style.display === 'block') renderTirage();
+});
 
 // ═══════════════════════════════════════
 //  TABS
@@ -744,7 +766,7 @@ function saveConfig() {
       pwdMsg.style.display = 'block';
       return;
     }
-    localStorage.setItem(ADMIN_PWD_KEY, p1);
+    cfg.adminPwd = p1;
     pwdMsg.textContent = '✅ Mot de passe mis à jour.';
     pwdMsg.style.color = 'var(--success)';
     pwdMsg.style.display = 'block';
@@ -922,7 +944,8 @@ function exportExcel() {
 }
 
 function deleteAll() {
-  localStorage.setItem(STORAGE_KEY, '[]');
+  cachedParticipants = [];
+  db.ref('participants').set([]);
   saveWinners([]);
   closeModal('modal-delete');
   renderParticipants();

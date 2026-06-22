@@ -18,6 +18,10 @@
   <!-- Android / Chrome -->
   <meta name="mobile-web-app-capable" content="yes" />
 
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="firebase-config.js"></script>
+
   <style>
     :root {
       --primary: #7c3aed;
@@ -381,21 +385,10 @@
 
 <script>
 // ═══════════════════════════════════════
-//  STORAGE KEYS
+//  CONFIG (logo, titre, lots) — chargée depuis Firebase
 // ═══════════════════════════════════════
-const STORAGE_KEY = 'jeu_concours_participants';
-const CONFIG_KEY  = 'jeu_concours_config';
-
-// ═══════════════════════════════════════
-//  CONFIG (logo, titre, lots)
-// ═══════════════════════════════════════
-function getConfig() {
-  try { return JSON.parse(localStorage.getItem(CONFIG_KEY)) || {}; }
-  catch { return {}; }
-}
-
-function applyConfig() {
-  const cfg = getConfig();
+function applyConfig(cfg) {
+  cfg = cfg || {};
 
   // Couleur du bandeau
   if (cfg.couleur) {
@@ -442,20 +435,9 @@ function esc(str) {
 }
 
 // ═══════════════════════════════════════
-//  PARTICIPANTS
-// ═══════════════════════════════════════
-function getParticipants() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
-  catch { return []; }
-}
-function saveParticipants(list) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-}
-
-// ═══════════════════════════════════════
 //  FORM
 // ═══════════════════════════════════════
-document.getElementById('participation-form').addEventListener('submit', function(e) {
+document.getElementById('participation-form').addEventListener('submit', async function(e) {
   e.preventDefault();
   const err = document.getElementById('form-error');
   err.style.display = 'none';
@@ -492,22 +474,40 @@ document.getElementById('participation-form').addEventListener('submit', functio
     err.style.display = 'block'; return;
   }
 
-  const list = getParticipants();
-  if (list.some(p => p.email.toLowerCase() === email.toLowerCase())) {
-    err.textContent = 'Cette adresse e-mail est déjà enregistrée.';
-    err.style.display = 'block'; return;
+  const submitBtn = document.querySelector('.btn-submit');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Envoi en cours…';
+
+  try {
+    const snap = await db.ref('participants').once('value');
+    const val  = snap.val() || [];
+    const list = Array.isArray(val) ? val.filter(Boolean) : Object.values(val);
+
+    if (list.some(p => p.email.toLowerCase() === email.toLowerCase())) {
+      err.textContent = 'Cette adresse e-mail est déjà enregistrée.';
+      err.style.display = 'block';
+      submitBtn.disabled = false;
+      submitBtn.textContent = '🚀 Je participe !';
+      return;
+    }
+
+    list.push({
+      id: Date.now(), prenom, nom, email, telephone, ddn, ville,
+      optin: optin ? 'Oui' : 'Non',
+      date:  new Date().toLocaleDateString('fr-FR'),
+      heure: new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' })
+    });
+    await db.ref('participants').set(list);
+
+    document.getElementById('form-card').style.display    = 'none';
+    document.getElementById('success-view').style.display = 'block';
+  } catch (ex) {
+    err.textContent = 'Erreur de connexion, veuillez réessayer.';
+    err.style.display = 'block';
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = '🚀 Je participe !';
   }
-
-  list.push({
-    id: Date.now(), prenom, nom, email, telephone, ddn, ville,
-    optin: optin ? 'Oui' : 'Non',
-    date:  new Date().toLocaleDateString('fr-FR'),
-    heure: new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' })
-  });
-  saveParticipants(list);
-
-  document.getElementById('form-card').style.display    = 'none';
-  document.getElementById('success-view').style.display = 'block';
 });
 
 function resetForm() {
@@ -550,7 +550,7 @@ function dismissInstall() {
 window.addEventListener('appinstalled', dismissInstall);
 
 // Init
-applyConfig();
+db.ref('config').once('value').then(snap => applyConfig(snap.val())).catch(() => applyConfig({}));
 </script>
 </body>
 </html>
